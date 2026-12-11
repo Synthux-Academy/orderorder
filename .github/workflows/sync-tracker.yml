@@ -1,0 +1,50 @@
+name: Sync tracker
+
+# Adds every open issue and pull request in the organization to the tracker
+# project. Closing and merging are handled by the project's built-in workflows.
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-tracker
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.TRACKER_TOKEN }}
+      ORG: ${{ github.repository_owner }}
+      PROJECT: ${{ vars.TRACKER_PROJECT }}
+    steps:
+      - name: Check settings
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$PROJECT" ]; then
+            echo "::error::Set the TRACKER_TOKEN secret and the TRACKER_PROJECT variable. See README."
+            exit 1
+          fi
+
+      - name: Add missing items
+        run: |
+          set -euo pipefail
+
+          gh project item-list "$PROJECT" --owner "$ORG" --limit 2000 --format json \
+            --jq '.items[].content.url // empty' | sort -u > in_project.txt
+
+          # Search returns at most 1000 results.
+          gh search issues --owner "$ORG" --state open --include-prs --archived=false \
+            --limit 1000 --json url --jq '.[].url' | sort -u > open.txt
+
+          comm -23 open.txt in_project.txt > to_add.txt
+          echo "Open: $(wc -l < open.txt), already in project: $(comm -12 open.txt in_project.txt | wc -l), adding: $(wc -l < to_add.txt)"
+
+          while read -r url; do
+            echo "Adding $url"
+            gh project item-add "$PROJECT" --owner "$ORG" --url "$url" > /dev/null
+          done < to_add.txt
