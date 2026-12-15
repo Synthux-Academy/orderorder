@@ -37,9 +37,12 @@ jobs:
           gh project item-list "$PROJECT" --owner "$ORG" --limit 2000 --format json \
             --jq '.items[].content.url // empty' | sort -u > in_project.txt
 
-          # Search returns at most 1000 results.
-          gh search issues --owner "$ORG" --state open --include-prs --archived=false \
-            --limit 1000 --json url --jq '.[].url' | sort -u > open.txt
+          # Fine-grained tokens must search issues and pull requests separately.
+          # Each search returns at most 1000 results.
+          for type in issue pull-request; do
+            gh api -X GET search/issues --paginate -f per_page=100 \
+              -f q="org:$ORG is:open archived:false is:$type" --jq '.items[].html_url'
+          done | sort -u > open.txt
 
           comm -23 open.txt in_project.txt > to_add.txt
           echo "Open: $(wc -l < open.txt), already in project: $(comm -12 open.txt in_project.txt | wc -l), adding: $(wc -l < to_add.txt)"
