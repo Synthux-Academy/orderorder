@@ -67,7 +67,7 @@ Actions → **Sync tracker** → **Run workflow**. The first run adds the whole 
 
 ## Limits
 
-- Search returns at most 1000 open items per run.
+- Search returns at most 1000 open issues and 1000 open pull requests per run.
 - Private repos are included only if the token can read them.
 - A token expires on the date set when creating it. The workflow fails with an auth error after that: create a new token and replace `TRACKER_TOKEN`.
 - In a private repo, each run uses about 1 minute of the org's Actions quota (around 120 minutes a month). Public repos run for free.
